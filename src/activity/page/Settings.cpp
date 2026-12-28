@@ -165,13 +165,16 @@ void Settings::onExit() {
 
 void Settings::loop() {
 #if FREEINK_DEVICE_STICKY || FREEINK_DEVICE_PICCO || FREEINK_DEVICE_MURPHY_M4
-
-
-
   if (mappedInput.hasTouch()) {
     float swipeStartNx = 0.0f;
     float swipeStartNy = 0.0f;
+#if FREEINK_DEVICE_MURPHY_M4
+    const bool deferToPresetsClose = !panelDetailOpen() && currentPanel == SettingsPanel::Presets && presetsPanel;
+    if (!deferToPresetsClose && mappedInput.wasTouchSwipeUpInScreen(renderer, swipeStartNx, swipeStartNy) &&
+        swipeStartNy >= 0.95f) {
+#else
     if (mappedInput.wasTouchSwipeUpInScreen(renderer, swipeStartNx, swipeStartNy) && swipeStartNy >= 0.95f) {
+#endif
       if (panelDetailOpen() && panel) {
         panel->loop();
       } else {

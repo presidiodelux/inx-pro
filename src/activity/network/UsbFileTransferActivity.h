@@ -37,6 +37,9 @@ class UsbFileTransferActivity final : public Activity {
   bool storageDetached = false;
   bool usbSessionStarted = false;
   bool restartRequested = false;
+#if FREEINK_DEVICE_MURPHY_M4
+  unsigned long disconnectedSinceMs = 0;
+#endif
 #endif
 
   void render() const;

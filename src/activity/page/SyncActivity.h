@@ -23,6 +23,7 @@ class SyncActivity final : public UiPage {
   void onEnter() override;
   void onExit() override;
   void loop() override;
+  bool preventAutoSleep() override { return subActivity && subActivity->preventAutoSleep(); }
   bool back() override;
 
  private:
