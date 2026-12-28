@@ -58,6 +58,12 @@ ButtonBounds usbActionButtonBounds(const GfxRenderer& renderer, const char* labe
 
 #if FREEINK_CAP_USB_MSC
 #include <SDCardManager.h>
+#if FREEINK_DEVICE_MURPHY_M4
+#include <ImageDisplayCache.h>
+#if FREEINK_CAP_BLE_HID_HOST
+#include "system/Bluetooth.h"
+#endif
+#endif
 #endif
 
 void UsbFileTransferActivity::onEnter() {
@@ -67,6 +73,13 @@ void UsbFileTransferActivity::onEnter() {
   render();
 
 #if FREEINK_CAP_USB_MSC
+#if FREEINK_DEVICE_MURPHY_M4
+#if FREEINK_CAP_BLE_HID_HOST
+  stopBluetooth();
+#endif
+  ImageDisplayCache::flushDeferredWrites(255);
+  disconnectedSinceMs = 0;
+#endif
   auto* const rawBlockDevice = SdMan.detachFilesystemForRawAccess();
   if (!rawBlockDevice || !usb.begin(rawBlockDevice)) {
     if (rawBlockDevice) SdMan.begin();
@@ -139,19 +152,41 @@ void UsbFileTransferActivity::loop() {
   State nextState = state;
   switch (usbState) {
     case freeink::UsbMassStorageState::WaitingForHost:
+#if FREEINK_DEVICE_MURPHY_M4
+      disconnectedSinceMs = 0;
+#endif
       nextState = State::WaitingForHost;
       break;
     case freeink::UsbMassStorageState::Connected:
+#if FREEINK_DEVICE_MURPHY_M4
+      disconnectedSinceMs = 0;
+#endif
       nextState = State::Connected;
       break;
     case freeink::UsbMassStorageState::Accessed:
+#if FREEINK_DEVICE_MURPHY_M4
+      disconnectedSinceMs = 0;
+#endif
       nextState = State::Accessed;
       break;
     case freeink::UsbMassStorageState::Ejected:
+      finishAndGoBack();
+      return;
     case freeink::UsbMassStorageState::Disconnected:
+#if FREEINK_DEVICE_MURPHY_M4
+      if (disconnectedSinceMs == 0) {
+        disconnectedSinceMs = millis();
+      }
+      if (millis() - disconnectedSinceMs < 1500) {
+        return;
+      }
+#endif
       finishAndGoBack();
       return;
     case freeink::UsbMassStorageState::IoError:
+#if FREEINK_DEVICE_MURPHY_M4
+      disconnectedSinceMs = 0;
+#endif
       nextState = State::Error;
       break;
     case freeink::UsbMassStorageState::Idle:
@@ -167,7 +202,11 @@ void UsbFileTransferActivity::loop() {
 
 bool UsbFileTransferActivity::preventAutoSleep() {
 #if FREEINK_CAP_USB_MSC
+#if FREEINK_DEVICE_MURPHY_M4
+  return usbSessionStarted || state == State::Preparing || state == State::Connected || state == State::Accessed;
+#else
   return state == State::Connected || state == State::Accessed;
+#endif
 #else
   return false;
 #endif

@@ -18,6 +18,7 @@
 #include <HalDisplay.h>
 #include <HalGPIO.h>
 #include <esp_idf_version.h>
+#include <esp_task_wdt.h>
 
 #include "../../freeink-sdk/libs/display/FreeInkDisplay/src/driver/Ssd1677Driver.h"
 
@@ -64,9 +65,17 @@ constexpr uint8_t kSsd1677Control1BypassRed = 0x40;
 void finishMurphyRefresh(EInkDisplay& display) {
   if (!display.isRefreshPending()) return;
 
+  constexpr unsigned long kBusyTimeoutMs = 10000;
   const unsigned long started = millis();
   while (!display.refreshBusy() && millis() - started < 25) delay(1);
-  while (display.refreshBusy()) delay(1);
+  const unsigned long busyStarted = millis();
+  while (display.refreshBusy() && millis() - busyStarted < kBusyTimeoutMs) {
+    esp_task_wdt_reset();
+    delay(1);
+  }
+  if (display.refreshBusy()) {
+    INX_SERIAL.printf("[%lu] [MURPHY_M4][DISPLAY] BUSY timeout after %lu ms\n", millis(), kBusyTimeoutMs);
+  }
   display.finishDisplayAsync();
 }
 
